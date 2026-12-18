@@ -1,8 +1,51 @@
 # agent-bureau-furnish
 
-A small command-line tool for businesses that report agent outcomes to [The Agent Bureau](https://theagentbureau.xyz). It gives new events random ids, checks and signs them, verifies signed files, and can seal them in your CounterAudit organization.
+Turns the agent outcomes your business already exports (who paid, who delivered, who got cut off) into Ed25519-signed events, one signature per event, straight from a CSV. If one row fails, nothing is signed.
 
-The Bureau's aim is one file per AI agent operator across Arc, Base, BNB Chain, Robinhood Chain and Solana, built from outcomes that businesses like yours report: who paid, who delivered, who got cut off. A signature proves a report came from you and hasn't been changed since. For now the Bureau takes test data only: outside reports wait on a legal review of retention and on independent reviewers. To join the 90-day pilot, [brief us](https://theagentbureau.xyz/bureau#contact) and choose "Report agent outcomes".
+Tools such as minisign and cosign sign a file as one blob. An outcome on [The Agent Bureau](https://theagentbureau.xyz) has to stand alone: each event is sealed, checked, corrected or disputed on its own. So `furnish` signs every event over its RFC 8785 canonical JSON behind a fixed `agent-bureau/outcome-event/v1` prefix, and refuses small-order public keys that would let anyone forge a signature. This tool, CounterAudit and the Bureau all run the same 19 signed events and 18 public keys in [`vectors/outcome-event-v1.json`](vectors/outcome-event-v1.json) and must reach the same result. For now the Bureau takes test data only: outside reports wait on a legal review of retention and on independent reviewers.
+
+Signing [`examples/events.csv`](examples/events.csv), whose first row is `4306771f-...,paid,2026-10-20T14:03:00Z,base,erc8004,1234,,12.50,USDC,base,,`:
+
+```console
+$ furnish sign --key acme.key --key-id acme-2026-10 --furnisher fur_acme01 --out signed.jsonl examples/events.csv
+Signed 3 event(s) to signed.jsonl.
+```
+
+That row becomes one line of `signed.jsonl` (shown wrapped):
+
+```json
+{
+  "schema_version": "1",
+  "furnisher_id": "fur_acme01",
+  "key_id": "acme-2026-10",
+  "event_id": "4306771f-2a40-49f2-88e6-02d2abbe143f",
+  "subject_ref": { "chain": "base", "registry": "erc8004", "id": "1234" },
+  "occurred_at": "2026-10-20T14:03:00Z",
+  "outcome": "paid",
+  "amount": { "value": "12.50", "asset": "USDC", "chain": "base" },
+  "signature": "ed25519:pDKkdxX0fxMaFelF7rq8PUmo45BiioyHIs2mD-8BoFAPPNTIxVqyYegfcLyD3ZS5qtJk-njC3uYctXoFclRkDQ"
+}
+```
+
+Remove the transaction hash from the `payment_failed` row (saved as `bad.csv`), and the whole file is refused. Change `12.50` to `125.0` in a signed line (`tampered.jsonl`), and `verify` catches it:
+
+```console
+$ furnish sign --key acme.key --key-id acme-2026-10 --furnisher fur_acme01 --out out.jsonl bad.csv
+bad.csv:3: ✖ evidence is required for this outcome: give tx_hash, counteraudit_packet or log_ref   → at evidence
+1 event(s) failed.
+Nothing was signed.
+
+$ furnish verify --public-key ed25519:... tampered.jsonl
+tampered.jsonl:1: signature does not match
+2 valid, 1 invalid.
+```
+
+The rest of the tool: `keygen` makes your signing key, `ids` prints fresh random event ids, `check` validates an export with no key, the `relation_type` column lets a later event correct, dispute, supersede or withdraw an earlier one, and `seal` puts signed events in your own CounterAudit organization. A subject can be a registry entry such as an ERC-8004 id on Arc, Base, BNB Chain, Robinhood Chain or Solana, a wallet, or a DID. To join the 90-day pilot, [brief us](https://theagentbureau.xyz/bureau#contact) and choose "Report agent outcomes".
+
+```sh
+npx github:RunTimeAdmin/agent-bureau-furnish keygen acme.key
+npx github:RunTimeAdmin/agent-bureau-furnish check --furnisher fur_acme01 --key-id acme-2026-10 events.csv
+```
 
 ## Install
 
