@@ -2,7 +2,7 @@
 
 Turns the agent outcomes your business already exports (who paid, who delivered, who got cut off) into Ed25519-signed events, one signature per event, straight from a CSV. If one row fails, nothing is signed.
 
-Tools such as minisign and cosign sign a file as one blob. An outcome on [The Agent Bureau](https://theagentbureau.xyz) has to stand alone: each event is sealed, checked, corrected or disputed on its own. So `furnish` signs every event over its RFC 8785 canonical JSON behind a fixed `agent-bureau/outcome-event/v1` prefix, and refuses small-order public keys that would let anyone forge a signature. This tool, CounterAudit and the Bureau all run the same 19 signed events and 18 public keys in [`vectors/outcome-event-v1.json`](vectors/outcome-event-v1.json) and must reach the same result. For now the Bureau takes test data only: outside reports wait on a legal review of retention and on independent reviewers.
+Tools such as minisign and cosign sign a file as one blob. An outcome on [The Agent Bureau](https://theagentbureau.xyz) has to stand alone: each event is sealed, checked, corrected or disputed on its own. So `furnish` signs every event over its RFC 8785 canonical JSON behind a fixed `agent-bureau/outcome-event/v1` prefix, and refuses small-order public keys that would let anyone forge a signature. This tool, CounterAudit and the Bureau all run the same 19 signed events and 18 public keys in [`vectors/outcome-event-v1.json`](vectors/outcome-event-v1.json) and must reach the same result. For now the Bureau takes test data only.
 
 Signing [`examples/events.csv`](examples/events.csv), whose first row is `4306771f-...,paid,2026-10-20T14:03:00Z,base,erc8004,1234,,12.50,USDC,base,,`:
 
@@ -156,10 +156,6 @@ CounterAudit, the Bureau's system of record for furnished events, accepts only t
 ## v0
 
 v0 is the earlier format, with no `key_id` or `relation`, signed over the `agent-bureau/outcome-event/v0\n` prefix. Its schema is [`schema/outcome-event-v0.json`](schema/outcome-event-v0.json). Add `--version 0` to read or write it, for example to verify a file signed before v1. Under `--version 0`, `--key-id` and the relation columns are refused. The two formats sign over different prefixes, so a v0 signature can never pass as a v1 event or the reverse. CounterAudit refuses v0 events.
-
-## No signature yet?
-
-The Bureau plans to accept an unsigned CSV during the pilot, through the channel agreed when you join, and to mark those events "unsigned" on Bureau files. That route is not built yet, so sign your events for now. When it is, run `furnish check` on the CSV first; signing stays the better route.
 
 ## Develop
 
